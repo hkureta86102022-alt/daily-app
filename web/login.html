@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ログイン / サインイン</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4 text-gray-800">
+
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-md p-6 md:p-8 space-y-6">
+
+        <!-- ヘッダー -->
+        <div class="text-center space-y-1">
+            <p class="text-xs font-semibold tracking-wider text-blue-600 uppercase">Dashboard App</p>
+            <h1 id="form-title" class="text-2xl font-bold text-gray-800">ログイン</h1>
+            <p id="form-subtitle" class="text-sm text-gray-500">
+                Googleアカウントでサインインしてダッシュボードへ進みます
+            </p>
+        </div>
+
+        <!-- ログイン / サインイン切替タブ -->
+        <div class="grid grid-cols-2 bg-gray-100 p-1 rounded-xl text-sm font-medium">
+            <button
+                type="button"
+                id="tab-login"
+                onclick="switchMode('login')"
+                class="py-2 rounded-lg bg-white text-gray-800 shadow-sm transition cursor-pointer"
+            >
+                ログイン
+            </button>
+            <button
+                type="button"
+                id="tab-signup"
+                onclick="switchMode('signup')"
+                class="py-2 rounded-lg text-gray-500 hover:text-gray-800 transition cursor-pointer"
+            >
+                新規サインイン（登録）
+            </button>
+        </div>
+
+        <!-- すでにログイン中の場合の案内 -->
+        <div id="already-logged-in" class="hidden bg-green-50 border border-green-200 rounded-xl p-4 text-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <p class="font-bold text-green-800">すでにログイン中です</p>
+                    <p id="current-user-text" class="text-xs text-green-700 mt-0.5"></p>
+                </div>
+                <span class="text-[11px] bg-green-200 text-green-900 px-2 py-0.5 rounded font-medium">
+                    Active
+                </span>
+            </div>
+            <a
+                href="/"
+                class="block w-full text-center bg-green-600 hover:bg-green-700 text-white font-medium py-2 rounded-lg transition"
+            >
+                ダッシュボードへ進む
+            </a>
+        </div>
+
+        <!-- Google OAuth ボタン -->
+        <div class="space-y-3">
+            <a
+                id="google-auth-btn"
+                href="/auth/google/login"
+                class="w-full flex items-center justify-center gap-3 border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 font-medium py-2.5 px-4 rounded-xl shadow-xs transition"
+            >
+                <!-- Google G アイコン -->
+                <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.72z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.14C3.23 21.37 7.31 24 12 24z"/>
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.26C.46 8.22 0 10.05 0 12s.46 3.78 1.26 5.38l4.02-3.14z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.23 2.63 1.26 6.62l4.02 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+                </svg>
+                <span id="google-btn-text">Googleでログイン</span>
+            </a>
+
+            <p id="mode-note" class="text-xs text-gray-400 text-center">
+                初回アクセス時も同じGoogle認証からアカウントが作成されます。
+            </p>
+        </div>
+
+        <!-- フッターリンク -->
+        <div class="pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+            <a href="/" class="hover:text-gray-800 underline">ダッシュボードを見る</a>
+            <span>Session Cookie 認証</span>
+        </div>
+
+    </div>
+
+    <script>
+        function switchMode(mode) {
+            const tabLogin = document.getElementById('tab-login');
+            const tabSignup = document.getElementById('tab-signup');
+            const title = document.getElementById('form-title');
+            const subtitle = document.getElementById('form-subtitle');
+            const btnText = document.getElementById('google-btn-text');
+            const note = document.getElementById('mode-note');
+
+            if (mode === 'signup') {
+                tabSignup.className = 'py-2 rounded-lg bg-white text-gray-800 shadow-sm transition cursor-pointer';
+                tabLogin.className = 'py-2 rounded-lg text-gray-500 hover:text-gray-800 transition cursor-pointer';
+                title.textContent = '新規サインイン（アカウント作成）';
+                subtitle.textContent = 'Googleアカウントを使って新しく利用を開始します';
+                btnText.textContent = 'Googleでサインイン（新規登録）';
+                note.textContent = 'Google認証完了後、ユーザー情報がDBに保存されセッションが開始されます。';
+            } else {
+                tabLogin.className = 'py-2 rounded-lg bg-white text-gray-800 shadow-sm transition cursor-pointer';
+                tabSignup.className = 'py-2 rounded-lg text-gray-500 hover:text-gray-800 transition cursor-pointer';
+                title.textContent = 'ログイン';
+                subtitle.textContent = 'Googleアカウントでサインインしてダッシュボードへ進みます';
+                btnText.textContent = 'Googleでログイン';
+                note.textContent = '初回アクセス時も同じGoogle認証からアカウントが作成されます。';
+            }
+        }
+
+        async function checkAlreadyLoggedIn() {
+            try {
+                const res = await fetch('/api/me');
+                if (!res.ok) return;
+
+                const user = await res.json();
+                const box = document.getElementById('already-logged-in');
+                const userText = document.getElementById('current-user-text');
+                const name = user.name || 'ログイン済みユーザー';
+                const email = user.email ? ` (${user.email})` : '';
+
+                userText.textContent = `${name}${email}`;
+                box.classList.remove('hidden');
+            } catch (err) {
+                console.error('checkAlreadyLoggedIn error:', err);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', checkAlreadyLoggedIn);
+    </script>
+</body>
+</html>

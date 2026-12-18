@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>WebSocket Chat Test (Rooms)</title>
+</head>
+<body>
+  <h2>WebSocket Chat Test (Rooms)</h2>
+
+  <div>
+    <label>名前: <input id="name" type="text" value="alice" /></label>
+    <label style="margin-left: 8px;">ルーム: <input id="room" type="text" value="general" /></label>
+    <button id="connectBtn">接続</button>
+    <button id="disconnectBtn" disabled>切断</button>
+  </div>
+
+  <div style="margin-top: 12px;">
+    <input id="msgInput" type="text" placeholder="メッセージを入力..." />
+    <button id="sendBtn" disabled>送信</button>
+  </div>
+
+  <div style="margin-top: 16px;">
+    <strong>接続中のユーザー（ルーム内）</strong>
+    <ul id="userList"></ul>
+  </div>
+
+  <ul id="messages" style="margin-top: 16px;"></ul>
+
+  <script>
+    let ws = null;
+
+    const nameEl = document.getElementById("name");
+    const roomEl = document.getElementById("room");
+    const connectBtn = document.getElementById("connectBtn");
+    const disconnectBtn = document.getElementById("disconnectBtn");
+    const msgInput = document.getElementById("msgInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const userListEl = document.getElementById("userList");
+    const messagesEl = document.getElementById("messages");
+
+    function appendLog(text) {
+      const li = document.createElement("li");
+      li.textContent = text;
+      messagesEl.appendChild(li);
+    }
+
+    function clearView() {
+      messagesEl.innerHTML = "";
+      userListEl.innerHTML = "";
+    }
+
+    async function loadHistory(room) {
+      try {
+        const url = new URL("http://localhost:8080/api/messages");
+        if (room) {
+          url.searchParams.set("room", room);
+        }
+
+        const res = await fetch(url.toString());
+        if (!res.ok) {
+          console.error("HTTP error:", res.status);
+          return;
+        }
+
+        const history = await res.json();
+        if (!Array.isArray(history)) return;
+
+        for (const m of history) {
+          if (m.name !== undefined && m.message !== undefined) {
+            appendLog(`${m.name}: ${m.message}`);
+          }
+        }
+      } catch (err) {
+        console.error("過去ログの取得に失敗しました:", err);
+      }
+    }
+
+    function renderUsers(users) {
+      userListEl.innerHTML = "";
+      if (!Array.isArray(users)) return;
+
+      for (const name of users) {
+        const li = document.createElement("li");
+        li.textContent = name;
+        userListEl.appendChild(li);
+      }
+    }
+
+    // 初期表示でデフォルトルームの履歴を読み込む
+    loadHistory(roomEl.value.trim() || "general");
+
+    connectBtn.addEventListener("click", () => {
+      const name = nameEl.value.trim();
+      const room = roomEl.value.trim() || "general";
+
+      if (!name) {
+        alert("名前を入力してください");
+        return;
+      }
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
+
+      clearView();
+      loadHistory(room);
+
+      const wsUrl = `ws://localhost:8080/ws?name=${encodeURIComponent(name)}&room=${encodeURIComponent(room)}`;
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        appendLog(`--- [${room}] に接続しました ---`);
+        connectBtn.disabled = true;
+        disconnectBtn.disabled = false;
+        sendBtn.disabled = false;
+        roomEl.disabled = true;
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          const msgType = data.Type ?? data.type;
+          const users = data.User ?? data.users;
+
+          if (msgType === "user" && Array.isArray(users)) {
+            renderUsers(users);
+            return;
+          }
+
+          if (data.name !== undefined && data.message !== undefined) {
+            appendLog(`${data.name}: ${data.message}`);
+            return;
+          }
+        } catch {
+          // JSONではない通常の文字列メッセージ
+        }
+
+        appendLog(event.data);
+      };
+
+      ws.onclose = () => {
+        appendLog("--- 切断しました ---");
+        renderUsers([]);
+        connectBtn.disabled = false;
+        disconnectBtn.disabled = true;
+        sendBtn.disabled = true;
+        roomEl.disabled = false;
+        ws = null;
+      };
+
+      ws.onerror = (err) => {
+        console.error("WebSocket error:", err);
+        appendLog("--- 通信エラー ---");
+      };
+    });
+
+    disconnectBtn.addEventListener("click", () => {
+      if (ws) ws.close();
+    });
+
+    function sendMessage() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const text = msgInput.value.trim();
+      if (!text) return;
+
+      ws.send(text);
+      msgInput.value = "";
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+    msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+  </script>
+</body>
+</html>

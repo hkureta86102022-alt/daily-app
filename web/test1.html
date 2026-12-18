@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>リアルタイムTodo & チャット & 天気アプリ</title>
+    <!-- Tailwind CSSのCDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-4 md:p-6 text-gray-800">
+
+    <div class="max-w-4xl mx-auto space-y-4">
+
+        <!-- ================= 1. 最上部エリア（自分の情報 ＆ 天気情報） ================= -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- 自分の情報 -->
+            <div class="bg-white rounded-xl shadow-md p-4">
+                <h2 class="font-bold text-sm mb-2 text-gray-700">👤 自分の情報</h2>
+                <div id="auth-info" class="text-sm mb-2 pb-2 border-b border-gray-100">
+                    <span class="text-xs text-gray-400">ログイン状態を確認中...</span>
+                </div>
+                <div id="my-info" class="text-sm text-gray-600">
+                    位置情報を取得中...
+                </div>
+            </div>
+
+            <!-- 天気情報 -->
+            <div class="bg-white rounded-xl shadow-md p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="font-bold text-sm text-gray-700">🌤️ 天気情報</h2>
+                    <button
+                        type="button"
+                        onclick="refreshWeather()"
+                        class="text-xs text-blue-600 hover:text-blue-800 cursor-pointer"
+                    >
+                        更新
+                    </button>
+                </div>
+                <div id="weather-info" class="text-sm text-gray-600">
+                    天気を読み込んでいます...
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= 2. 中段エリア（Todoタスク ＆ 接続中のユーザー） ================= -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Todoタスク（2カラム分） -->
+            <div class="md:col-span-2 bg-white rounded-xl shadow-md p-4 flex flex-col h-80">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="font-bold text-sm text-gray-700">📝 Todoタスク</h2>
+                    <button
+                        type="button"
+                        onclick="loadTodos()"
+                        class="text-xs text-gray-500 hover:text-gray-700 cursor-pointer"
+                    >
+                        再読込
+                    </button>
+                </div>
+                <div class="flex gap-2 mb-3">
+                    <input
+                        type="text"
+                        id="todo-input"
+                        placeholder="新しいタスクを入力..."
+                        onkeydown="if(event.key === 'Enter') addTodo()"
+                        class="border rounded px-3 py-1.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    >
+                    <button
+                        type="button"
+                        onclick="addTodo()"
+                        class="bg-blue-500 text-white px-4 py-1.5 rounded text-sm hover:bg-blue-600 cursor-pointer"
+                    >
+                        追加
+                    </button>
+                </div>
+                <ul id="todo-list" class="space-y-2 overflow-y-auto flex-1 pr-1">
+                    <!-- タスクがここに追加されます -->
+                </ul>
+            </div>
+
+            <!-- 接続しているユーザー一覧 -->
+            <div class="bg-white rounded-xl shadow-md p-4 flex flex-col h-80">
+                <h2 class="font-bold text-sm mb-2 text-gray-700">👥 接続中のユーザー</h2>
+                <ul id="user-list" class="space-y-2 overflow-y-auto flex-1 text-sm text-gray-600">
+                    <li class="bg-gray-50 p-2 rounded flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span> 自分 (接続中)
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ================= 3. 下段エリア（チャット） ================= -->
+        <div class="bg-white rounded-xl shadow-md p-4 flex flex-col h-64">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <h2 class="font-bold text-sm text-gray-700">💬 チャット</h2>
+                <div class="flex items-center gap-2 text-xs">
+                    <input
+                        type="text"
+                        id="name-input"
+                        value="haruto"
+                        placeholder="名前"
+                        class="border rounded px-2 py-1 w-24 focus:outline-none focus:ring-2 focus:ring-green-400"
+                    >
+                    <input
+                        type="text"
+                        id="room-input"
+                        value="general"
+                        placeholder="ルーム名"
+                        class="border rounded px-2 py-1 w-28 focus:outline-none focus:ring-2 focus:ring-green-400"
+                    >
+                    <button
+                        type="button"
+                        onclick="connectChat()"
+                        class="bg-gray-700 text-white px-2.5 py-1 rounded hover:bg-gray-800 cursor-pointer"
+                    >
+                        入室/更新
+                    </button>
+                </div>
+            </div>
+
+            <!-- メッセージ表示エリア -->
+            <div id="chat-messages" class="border rounded p-3 flex-1 overflow-y-auto space-y-2 text-sm bg-gray-50 mb-3">
+                <div class="text-gray-400 text-center text-xs">チャットの履歴がここに表示されます</div>
+            </div>
+
+            <!-- 入力フォーム -->
+            <div class="flex gap-2">
+                <input
+                    type="text"
+                    id="chat-input"
+                    placeholder="メッセージを入力..."
+                    onkeydown="if(event.key === 'Enter') sendChatMessage()"
+                    class="border rounded px-3 py-1.5 text-sm w-full focus:outline-none focus:ring-2 focus:ring-green-400"
+                >
+                <button
+                    type="button"
+                    onclick="sendChatMessage()"
+                    class="bg-green-500 text-white px-4 py-1.5 rounded text-sm hover:bg-green-600 cursor-pointer"
+                >
+                    送信
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const DEFAULT_COORDS = { lat: 35.8089, lng: 139.7120 };
+        let latestCoords = null;
+        let ws = null;
+        let isLoggingOut = false;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadCurrentUser();
+            requestLocationAndWeather();
+            loadTodos();
+            connectChat();
+        });
+
+        // ================= 0. ログインユーザー取得（GET /api/me）＆ ログアウト（POST /auth/logout） =================
+        async function loadCurrentUser() {
+            const authEl = document.getElementById('auth-info');
+            const nameInput = document.getElementById('name-input');
+
+            try {
+                const res = await fetch('/api/me', {
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!res.ok) {
+                    renderLoggedOutState(authEl);
+                    return;
+                }
+
+                const user = await res.json();
+                const displayName = user.name || 'ログイン済みユーザー';
+                const emailText = user.email ? ` (${escapeHtml(user.email)})` : '';
+
+                authEl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0 truncate">
+                            <span class="font-semibold text-gray-800">${escapeHtml(displayName)}</span>
+                            <span class="text-xs text-gray-500">${emailText}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-[11px] bg-green-100 text-green-700 px-2 py-0.5 rounded">
+                                ログイン中
+                            </span>
+                            <button
+                                id="logout-btn"
+                                type="button"
+                                onclick="logoutUser(this)"
+                                class="text-[11px] bg-gray-200 hover:bg-gray-300 disabled:opacity-50 text-gray-700 px-2 py-0.5 rounded cursor-pointer transition"
+                            >
+                                ログアウト
+                            </button>
+                        </div>
+                    </div>
+                    <p id="logout-status" class="text-[11px] text-red-500 mt-1 hidden"></p>
+                `;
+
+                if (nameInput && (!nameInput.value || nameInput.value === 'haruto')) {
+                    nameInput.value = displayName;
+                }
+            } catch (err) {
+                console.error('loadCurrentUser error:', err);
+                authEl.innerHTML = `<span class="text-xs text-red-500">ログイン状態の確認に失敗しました</span>`;
+            }
+        }
+
+        function renderLoggedOutState(authEl) {
+            authEl.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs text-gray-500">未ログイン</span>
+                    <a
+                        href="/auth/google/login"
+                        class="text-xs bg-blue-600 text-white px-2.5 py-1 rounded hover:bg-blue-700 transition"
+                    >
+                        Googleでログイン
+                    </a>
+                </div>
+            `;
+        }
+
+        async function logoutUser(buttonEl) {
+            if (isLoggingOut) return;
+            isLoggingOut = true;
+
+            const statusEl = document.getElementById('logout-status');
+            if (statusEl) {
+                statusEl.textContent = '';
+                statusEl.classList.add('hidden');
+            }
+            if (buttonEl) {
+                buttonEl.disabled = true;
+                buttonEl.textContent = '処理中...';
+            }
+
+            try {
+                const res = await fetch('/auth/logout', {
+                    method: 'POST',
+                    credentials: 'same-origin'
+                });
+
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                await loadCurrentUser();
+            } catch (err) {
+                console.error('logout error:', err);
+                if (buttonEl) {
+                    buttonEl.disabled = false;
+                    buttonEl.textContent = 'ログアウト';
+                }
+                if (statusEl) {
+                    statusEl.textContent = 'ログアウトに失敗しました。もう一度お試しください。';
+                    statusEl.classList.remove('hidden');
+                }
+            } finally {
+                isLoggingOut = false;
+            }
+        }
+
+        // ================= 1. 位置情報 ＆ 天気（GET /api/weather） =================
+        function requestLocationAndWeather() {
+            const myInfoEl = document.getElementById('my-info');
+
+            if (!navigator.geolocation) {
+                useFallbackCoords('位置情報非対応のブラウザのため基準座標を使用中');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    latestCoords = { lat, lng };
+
+                    myInfoEl.innerHTML = `
+                        <p>緯度: ${lat.toFixed(4)} / 経度: ${lng.toFixed(4)}</p>
+                        <p class="text-xs text-green-600 mt-1">● 位置情報の取得成功</p>
+                    `;
+
+                    await fetchAndRenderWeather(lat, lng);
+                },
+                () => {
+                    useFallbackCoords('位置情報が未許可のため基準座標（35.8089, 139.7120）を使用中');
+                }
+            );
+        }
+
+        function useFallbackCoords(noteText) {
+            const myInfoEl = document.getElementById('my-info');
+            latestCoords = { ...DEFAULT_COORDS };
+            myInfoEl.innerHTML = `
+                <p>緯度: ${latestCoords.lat.toFixed(4)} / 経度: ${latestCoords.lng.toFixed(4)}</p>
+                <p class="text-xs text-amber-600 mt-1">● ${escapeHtml(noteText)}</p>
+            `;
+            fetchAndRenderWeather(latestCoords.lat, latestCoords.lng);
+        }
+
+        async function refreshWeather() {
+            if (!latestCoords) {
+                requestLocationAndWeather();
+                return;
+            }
+            await fetchAndRenderWeather(latestCoords.lat, latestCoords.lng);
+        }
+
+        async function fetchAndRenderWeather(lat, lng) {
+            const weatherInfoEl = document.getElementById('weather-info');
+            weatherInfoEl.innerHTML = `<p class="text-xs text-gray-400">最新の天気を読み込み中...</p>`;
+
+            try {
+                const url = `/api/weather?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`;
+                const res = await fetch(url);
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                const data = await res.json();
+                renderWeather(data, weatherInfoEl);
+            } catch (err) {
+                console.error('weather fetch error:', err);
+                weatherInfoEl.innerHTML = `<p class="text-red-500 text-xs">天気情報の取得に失敗しました</p>`;
+            }
+        }
+
+        function renderWeather(data, container) {
+            const emoji = weatherEmoji(data.icon);
+            const tempText = typeof data.temp === 'number' ? `${Math.round(data.temp)}°C` : '--°C';
+            const descText = data.description || '天気情報';
+            const cityText = data.city ? `${escapeHtml(data.city)} | ` : '';
+            const humidityText = typeof data.humidity === 'number' ? `${data.humidity}%` : '--%';
+            const windText = typeof data.wind_speed === 'number' ? `${data.wind_speed} m/s` : '-- m/s';
+
+            let forecastHtml = '';
+            if (Array.isArray(data.forecasts) && data.forecasts.length > 0) {
+                const cards = data.forecasts.slice(0, 3).map((f) => {
+                    const fEmoji = weatherEmoji(f.icon);
+                    const fTemp = typeof f.temp === 'number' ? `${Math.round(f.temp)}°C` : '--°C';
+                    const fTime = escapeHtml(formatForecastTime(f.time || ''));
+                    return `
+                        <div class="bg-gray-50 rounded px-2 py-1 text-center border border-gray-100">
+                            <div class="text-[11px] text-gray-500">${fTime}</div>
+                            <div class="text-base leading-tight my-0.5">${fEmoji}</div>
+                            <div class="text-xs font-semibold text-gray-700">${fTemp}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                forecastHtml = `
+                    <div class="grid grid-cols-3 gap-1.5 mt-2.5 pt-2 border-t border-gray-100">
+                        ${cards}
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <span class="text-3xl">${emoji}</span>
+                    <div>
+                        <p class="font-bold text-gray-800">${tempText} (${escapeHtml(descText)})</p>
+                        <p class="text-xs text-gray-500">${cityText}湿度: ${humidityText} | 風速: ${windText}</p>
+                    </div>
+                </div>
+                ${forecastHtml}
+            `;
+        }
+
+        function formatForecastTime(raw) {
+            if (!raw) return '';
+            const d = new Date(raw.replace(' ', 'T'));
+            if (!Number.isNaN(d.getTime())) {
+                return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            }
+            return raw.slice(11, 16) || raw;
+        }
+
+        function weatherEmoji(iconCode) {
+            if (!iconCode) return '🌤️';
+            if (iconCode.startsWith('01')) return '☀️';
+            if (iconCode.startsWith('02')) return '⛅';
+            if (iconCode.startsWith('03') || iconCode.startsWith('04')) return '☁️';
+            if (iconCode.startsWith('09') || iconCode.startsWith('10')) return '🌧️';
+            if (iconCode.startsWith('11')) return '⛈️';
+            if (iconCode.startsWith('13')) return '❄️';
+            if (iconCode.startsWith('50')) return '🌫️';
+            return '🌤️';
+        }
+
+        // ================= 2. Todo連携（/todos/list, /todos/create, /todos/update, /todos/delete） =================
+        async function loadTodos() {
+            const list = document.getElementById('todo-list');
+            try {
+                const res = await fetch('/todos/list');
+                if (!res.ok) return;
+                const data = await res.json();
+                const items = Array.isArray(data)
+                    ? data
+                    : Array.isArray(data.ResponseJSON)
+                        ? data.ResponseJSON
+                        : (Array.isArray(data.todos) ? data.todos : []);
+                renderTodos(items);
+            } catch (err) {
+                console.error('loadTodos error:', err);
+                if (!list.children.length) {
+                    list.innerHTML = `<li class="text-xs text-gray-400">Todo一覧の取得に失敗しました</li>`;
+                }
+            }
+        }
+
+        function renderTodos(items) {
+            const list = document.getElementById('todo-list');
+            list.innerHTML = '';
+
+            if (!items.length) {
+                list.innerHTML = `<li class="text-xs text-gray-400">タスクはありません</li>`;
+                return;
+            }
+
+            items.forEach((item) => {
+                const id = item.id ?? item.ID;
+                const title = item.title ?? item.Title ?? item.text ?? '';
+                const done = Boolean(item.completed ?? item.Completed ?? item.done ?? false);
+
+                const li = document.createElement('li');
+                li.className = "flex items-center justify-between gap-2 bg-gray-50 p-2 rounded text-sm";
+
+                const left = document.createElement('label');
+                left.className = "flex items-center gap-2 cursor-pointer flex-1 min-w-0";
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = done;
+                checkbox.className = "cursor-pointer";
+                checkbox.addEventListener('change', () => toggleTodo(id, checkbox.checked, title));
+
+                const span = document.createElement('span');
+                span.textContent = title;
+                span.className = done ? "line-through text-gray-400 truncate" : "truncate";
+
+                left.appendChild(checkbox);
+                left.appendChild(span);
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.textContent = '削除';
+                delBtn.className = "text-red-500 hover:text-red-700 text-xs cursor-pointer shrink-0";
+                delBtn.addEventListener('click', () => deleteTodo(id, delBtn));
+
+                li.appendChild(left);
+                li.appendChild(delBtn);
+                list.appendChild(li);
+            });
+        }
+
+        async function addTodo() {
+            const input = document.getElementById('todo-input');
+            const title = input.value.trim();
+            if (!title) return;
+
+            try {
+                const res = await fetch('/todos/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title })
+                });
+                if (res.ok) {
+                    input.value = '';
+                    await loadTodos();
+                    return;
+                }
+            } catch (err) {
+                console.error('addTodo error:', err);
+            }
+        }
+
+        async function toggleTodo(id, completed, title) {
+            try {
+                await fetch('/todos/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id, title, completed })
+                });
+                await loadTodos();
+            } catch (err) {
+                console.error('toggleTodo error:', err);
+            }
+        }
+
+        async function deleteTodo(id, buttonEl) {
+            if (id === undefined || id === null) return;
+
+            if (buttonEl) {
+                buttonEl.disabled = true;
+                buttonEl.textContent = '削除中...';
+            }
+            try {
+                const res = await fetch(`/todos/delete?id=${encodeURIComponent(id)}`, {
+                    method: 'POST'
+                });
+                const text = await res.text();
+                console.log('delete status:', res.status, 'body:', text);
+
+                if (!res.ok) {
+                    if (buttonEl) {
+                        buttonEl.disabled = false;
+                        buttonEl.textContent = '削除';
+                    }
+                    return;
+                }
+                await loadTodos();
+            } catch (err) {
+                console.error('deleteTodo error:', err);
+                if (buttonEl) {
+                    buttonEl.disabled = false;
+                    buttonEl.textContent = '削除';
+                }
+            }
+        }
+
+        // ================= 3. チャット（GET /api/messages & /ws） =================
+        async function loadRoomHistory(room) {
+            const chatBox = document.getElementById('chat-messages');
+            chatBox.innerHTML = `<div class="text-gray-400 text-center text-xs">履歴を読み込み中...</div>`;
+
+            try {
+                const res = await fetch(`/api/messages?room=${encodeURIComponent(room)}`);
+                if (!res.ok) return;
+                const msgs = await res.json();
+
+                chatBox.innerHTML = '';
+                if (!Array.isArray(msgs) || msgs.length === 0) {
+                    chatBox.innerHTML = `<div class="text-gray-400 text-center text-xs">このルームの履歴はまだありません</div>`;
+                    return;
+                }
+                msgs.forEach(appendChatMessage);
+            } catch (err) {
+                console.error('history fetch error:', err);
+            }
+        }
+
+        async function connectChat() {
+            const name = (document.getElementById('name-input').value || 'guest').trim();
+            const room = (document.getElementById('room-input').value || 'general').trim();
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.close();
+            }
+
+            await loadRoomHistory(room);
+
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${location.host}/ws?name=${encodeURIComponent(name)}&room=${encodeURIComponent(room)}`;
+            ws = new WebSocket(wsUrl);
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === 'users' && Array.isArray(data.users)) {
+                        renderUsers(data.users);
+                        return;
+                    }
+                    appendChatMessage(data);
+                } catch {
+                    appendChatMessage({ name: 'system', message: event.data });
+                }
+            };
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+            ws.send(text);
+            input.value = '';
+        }
+
+        function appendChatMessage(msg) {
+            const chatBox = document.getElementById('chat-messages');
+            if (chatBox.querySelector('.text-gray-400')) {
+                chatBox.innerHTML = '';
+            }
+            const sender = msg.name || msg.sender_name || '不明';
+            const body = msg.message || msg.body || '';
+            const div = document.createElement('div');
+            div.className = "bg-blue-50 p-2 rounded text-sm";
+            div.textContent = `${sender}: ${body}`;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function renderUsers(users) {
+            const userList = document.getElementById('user-list');
+            userList.innerHTML = users.map((u) => {
+                const label = typeof u === 'string' ? u : (u.name || 'ユーザー');
+                return `
+                    <li class="bg-gray-50 p-2 rounded flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-green-500"></span> ${escapeHtml(label)}
+                    </li>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+    </script>
+</body>
+</html>
